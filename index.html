@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bezpečná schránka – prototyp (kód & schránka)</title>
+  <style>
+    :root { --bg:#f7f7fb; --card:#fff; --text:#111; --muted:#555; --primary:#ff3131; --primary-press:#e12828; --radius:16px; }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--text);background:var(--bg);display:grid;place-items:center}
+    .app{width:min(460px,100%);min-height:100dvh;background:var(--bg)}
+    header{padding:16px 20px;text-align:center;color:var(--muted);font-size:14px}
+    main{padding:20px}
+    .card{background:var(--card);border-radius:var(--radius);padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
+    .big-red{display:block;width:100%;padding:22px 16px;border:0;background:var(--primary);color:#fff;font-size:22px;font-weight:700;border-radius:20px;cursor:pointer}
+    .big-red:active{background:var(--primary-press)}
+    .row{display:grid;gap:12px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+    .btn,.choice{background:#fff;border:2px solid #e8e8ef;border-radius:14px;padding:14px;text-align:center;cursor:pointer;font-size:16px}
+    .choice strong{display:block;margin-top:6px}
+    .muted{color:var(--muted);font-size:14px}
+    .actions{display:flex;gap:10px;justify-content:space-between;margin-top:16px}
+    .next{background:#111;color:#fff;border:0;border-radius:12px;padding:14px 16px;width:100%;font-size:16px}
+    .ghost{background:transparent;border:2px solid #ddd;color:#111;border-radius:12px;padding:12px 16px;width:100%;font-size:16px}
+    label{display:block;margin:10px 0 6px;font-weight:600}
+    input[type="text"],select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:2px solid #e8e8ef;background:#fff;font-size:16px}
+    textarea{min-height:120px;resize:vertical}
+    .hidden{display:none!important}
+    .status{display:inline-block;background:#eef7f1;color:#0a7f3f;padding:6px 10px;border-radius:999px;font-weight:600;font-size:14px}
+    .small{font-size:13px;color:var(--muted)} .center{text-align:center}
+    .hr{height:1px;background:#eee;margin:6px 0}
+    .msg{padding:10px 12px;border-radius:10px;margin:6px 0;border:1px solid #eee}
+    .msg.me{background:#eef7ff}
+    .msg.psych{background:#f8f8f8}
+    code.tag{background:#000;color:#fff;padding:3px 6px;border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>Bezpečná schránka – <span class="muted">prototyp (asynchronní)</span></header>
+    <main>
+      <!-- INTRO -->
+      <section id="screen-intro" class="card">
+        <div class="row" style="gap:16px;">
+          <div class="grid-2">
+            <button class="big-red" id="startBtn">Chci něco nahlásit</button>
+            <button class="ghost" id="haveCodeBtn">Mám kód</button>
+          </div>
+          <div class="muted center">🕒 Psycholog nebývá online. Napíšeš anonymně, dostaneš <strong>kód</strong> a kdykoliv se vrátíš.</div>
+        </div>
+      </section>
+
+      <!-- AGE -->
+      <section id="screen-age" class="card hidden">
+        <h2 style="margin-top:0;">Vyber, do které třídy chodíš</h2>
+        <div class="grid-3">
+          <button class="choice" data-age="1-3">👶<strong>1.–3.</strong></button>
+          <button class="choice" data-age="4-6">🧒<strong>4.–6.</strong></button>
+          <button class="choice" data-age="7-9">🧑<strong>7.–9.</strong></button>
+        </div>
+        <div class="actions"><button class="ghost" data-back="intro">Zpět</button></div>
+      </section>
+
+      <!-- WHAT -->
+      <section id="screen-what" class="card hidden">
+        <div class="row">
+          <h2 style="margin:0;">Co se stalo?</h2>
+          <div id="whatGrid" class="grid-2"></div>
+          <div class="actions">
+            <button class="ghost" data-back="age">Zpět</button>
+            <button class="next" id="toWhere" disabled>Pokračovat</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- WHERE -->
+      <section id="screen-where" class="card hidden">
+        <div class="row">
+          <h2 style="margin:0;">Kde to bylo?</h2>
+          <div class="grid-2" id="whereGrid"></div>
+          <label for="when">Kdy zhruba?</label>
+          <select id="when">
+            <option value="">Vyber…</option>
+            <option value="dnes">Dnes</option>
+            <option value="včera">Včera</option>
+            <option value="dřív">Dřív</option>
+          </select>
+          <div class="actions">
+            <button class="ghost" data-back="what">Zpět</button>
+            <button class="next" id="toPrivacy" disabled>Pokračovat</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRIVACY (bez učitelů) -->
+      <section id="screen-privacy" class="card hidden">
+        <div class="row">
+          <h2 style="margin:0;">Chceš zůstat anonymní?</h2>
+        <div class="grid-2">
+            <button class="choice" data-anon="yes">🎭 <strong>Zůstat anonymně</strong></button>
+            <button class="choice" data-anon="no">✍️ <strong>Napíšu své jméno</strong></button>
+          </div>
+          <div id="nameBox" class="hidden">
+            <label for="name">Jméno (nepovinné)</label>
+            <input id="name" type="text" placeholder="např. Aneta, 6.B" autocomplete="name">
+          </div>
+          <div class="actions">
+            <button class="ghost" data-back="where">Zpět</button>
+            <button class="next" id="toDescribe">Pokračovat</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DESCRIBE (bez audio nahrávání) -->
+      <section id="screen-describe" class="card hidden">
+        <div class="row">
+          <h2 style="margin:0;">Popiš, co se stalo</h2>
+          <p class="small">Stačí krátce. Po odeslání dostaneš <strong>kód</strong> a zpráva se uloží do schránky.</p>
+          <label for="desc">Text (nepovinné)</label>
+          <textarea id="desc" placeholder="Např.: Na chodbě mi spolužák strhává čepici a směje se."></textarea>
+          <div class="actions">
+            <button class="ghost" data-back="privacy">Zpět</button>
+            <button class="next" id="submitBtn">Odeslat</button>
+          </div>
+          <div class="small">⚠️ V ohrožení volej <strong>158</strong> nebo <strong>155</strong>.</div>
+        </div>
+      </section>
+
+      <!-- RECEIPT (zobrazení kódu) -->
+      <section id="screen-receipt" class="card hidden">
+        <div class="row center">
+          <h2>Díky, že ses svěřil/a 💛</h2>
+          <p>Tvoje zpráva k nám dorazila. Ozveme se sem, do tvé schránky.</p>
+          <div class="status">Tvůj kód: <span id="caseCode" style="font-family:ui-monospace,Menlo,monospace;"></span></div>
+          <div class="actions" style="margin-top:16px;">
+            <button class="next" id="copyCode">📋 Uložit kód</button>
+            <button class="ghost" id="gotoMailbox">Otevřít schránku</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OTEVŘENÍ SCHRÁNKY PODLE KÓDU -->
+      <section id="screen-open" class="card hidden">
+        <div class="row">
+          <h2>Otevřít schránku</h2>
+          <label for="openCode">Zadej kód</label>
+          <input id="openCode" placeholder="např. AB12CD" />
+          <div class="actions">
+            <button class="ghost" data-back="intro">Zpět</button>
+            <button class="next" id="loadBox">Načíst</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MAILBOX (thread) -->
+      <section id="screen-mailbox" class="card hidden">
+        <div class="row">
+          <h2>Moje schránka</h2>
+          <div class="small muted">Pozn.: odpověď se objeví, až psycholog napíše. Zkus to zítra znovu.</div>
+          <div id="thread" class="row" style="margin-top:6px;"></div>
+          <label for="reply">Moje zpráva</label>
+          <textarea id="reply" placeholder="Napiš další zprávu…"></textarea>
+          <div class="actions">
+            <button class="ghost" id="backHome">Domů</button>
+            <button class="next" id="sendMsg">Odeslat do schránky</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // ====== NASTAVENÍ API (doplň) ======
+    const API = 'https://script.google.com/macros/s/AKfycby82Jsd7eYihB4TXMmi5fMiVKn329BdaZStpuZd-BCyoI0f6lUgJqYLkGp_D3rH40habg/exec'; // např. https://script.google.com/macros/s/XXXX/exec
+
+    // ====== Pomocné ======
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    const screens = ["intro","age","what","where","privacy","describe","receipt","open","mailbox"];
+    function show(id){ screens.forEach(s=>$("#screen-"+s).classList.toggle("hidden", s!==id)); window.scrollTo({top:0,behavior:"instant"}); }
+    function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+    // ====== Stav ======
+    let state = { age:null, what:null, where:null, when:"", anon:"yes", name:"", desc:"", code:null };
+
+    // Intro
+    $("#startBtn").onclick = ()=> show("age");
+    $("#haveCodeBtn").onclick = ()=> { $("#openCode").value = localStorage.getItem('lastCode')||''; show("open"); };
+
+    // Age
+    $$("#screen-age .choice").forEach(b=> b.onclick = ()=>{
+      state.age = b.dataset.age;
+      buildWhatForAge(state.age); show("what");
+    });
+    $$("#screen-age [data-back]").forEach(b=> b.onclick=()=> show(b.dataset.back));
+
+    // What
+    const WHAT_MAP = {
+      "1-3":[
+        {id:"me", label:"Já", emoji:"👊"},
+        {id:"other", label:"Kamarád", emoji:"🧍➡️🧍"},
+        {id:"online", label:"Online", emoji:"📱"},
+        {id:"teasing", label:"Smějí se", emoji:"🙅‍♂️"},
+        {id:"other-type", label:"Jiné", emoji:"❓"},
+      ],
+      "4-6":[
+        {id:"me", label:"Ubližují mi", emoji:"👊"},
+        {id:"other", label:"Ubližují někomu jinému", emoji:"🧍➡️🧍"},
+        {id:"online", label:"Šikana online", emoji:"📱"},
+        {id:"teasing", label:"Posmívání / vyčleňování z kolektivu", emoji:"🙅‍♂️"},
+        {id:"other-type", label:"Jiné", emoji:"❓"},
+      ],
+      "7-9":[
+        {id:"me", label:"Jsem obětí šikany"},
+        {id:"other", label:"Jsem svědek šikany"},
+        {id:"online", label:"Kyberšikana"},
+        {id:"teasing", label:"Posmívání / vyčleňování z kolektivu"},
+        {id:"other-type", label:"Jiné"},
+      ],
+    };
+    function buildWhatForAge(age){
+      const grid=$("#whatGrid"); grid.innerHTML="";
+      (WHAT_MAP[age]||WHAT_MAP["4-6"]).forEach(i=>{
+        const el=document.createElement("button");
+        el.className="choice"; el.dataset.value=i.id;
+        el.innerHTML=(i.emoji? i.emoji+" ":"")+"<strong>"+i.label+"</strong>";
+        el.onclick=()=>{
+          state.what=i.id; $$("#whatGrid .choice").forEach(x=>x.style.borderColor="#e8e8ef");
+          el.style.borderColor="#111"; $("#toWhere").disabled=false;
+        };
+        grid.appendChild(el);
+      });
+    }
+    $("#toWhere").onclick = ()=>{ buildWhere(); show("where"); };
+    $$("#screen-what [data-back]").forEach(b=> b.onclick=()=> show(b.dataset.back));
+
+    // Where
+    const WHERE_ITEMS=[
+      {id:"trida", label:"Ve třídě"},
+      {id:"chodba", label:"Na chodbě"},
+      {id:"venku", label:"Venku"},
+      {id:"internet", label:"Na internetu"},
+      {id:"jinde", label:"Jinde"},
+    ];
+    function buildWhere(){
+      const grid=$("#whereGrid"); grid.innerHTML="";
+      WHERE_ITEMS.forEach(i=>{
+        const el=document.createElement("button");
+        el.className="choice"; el.dataset.value=i.id; el.textContent=i.label;
+        el.onclick=()=>{
+          state.where=i.id; $$("#whereGrid .choice").forEach(x=>x.style.borderColor="#e8e8ef");
+          el.style.borderColor="#111"; $("#toPrivacy").disabled=false;
+        };
+        grid.appendChild(el);
+      });
+    }
+    $("#when").onchange = e=> state.when = e.target.value;
+    $$("#screen-where [data-back]").forEach(b=> b.onclick=()=> show(b.dataset.back));
+    $("#toPrivacy").onclick = ()=> show("privacy");
+
+    // Privacy
+    $$("#screen-privacy .choice").forEach(b=> b.onclick=()=>{
+      state.anon=b.dataset.anon;
+      $("#nameBox").classList.toggle("hidden", state.anon!=="no");
+      $$("#screen-privacy .choice").forEach(x=>x.style.borderColor="#e8e8ef");
+      b.style.borderColor="#111";
+    });
+    $("#name").oninput = e=> state.name = e.target.value.trim();
+    $$("#screen-privacy [data-back]").forEach(b=> b.onclick=()=> show(b.dataset.back));
+    $("#toDescribe").onclick = ()=> show("describe");
+
+    // Describe
+    $("#desc").oninput = e=> state.desc = e.target.value;
+
+    // Submit → vytvoření případu (POST action=create)
+    $("#submitBtn").onclick = async ()=>{
+  const body = {
+    age: state.age, what: state.what, where: state.where, when: state.when,
+    anon: state.anon, name: state.anon==="no" ? (state.name||"") : "", desc: state.desc||""
+  };
+
+  try {
+    const form = new URLSearchParams();
+    form.append('action','create');
+    form.append('payload', JSON.stringify(body));
+
+    const res = await fetch(API, { method:'POST', body: form });
+    const data = await res.json();
+
+    if(!data.ok || !data.code) throw new Error(data.error||'ERR');
+
+    state.code = data.code;
+    $("#caseCode").textContent = data.code;
+    localStorage.setItem('lastCode', data.code);
+    show("receipt");
+  } catch(e) {
+    alert('Nepodařilo se odeslat. Zkus to později.');
+  }
+};
+
+
+    // Receipt
+    $("#copyCode").onclick = async ()=>{
+      const c=$("#caseCode").textContent;
+      try{ await navigator.clipboard.writeText(c); alert("Kód zkopírován: "+c); }catch(e){ alert("Zkopíruj si kód ručně: "+c); }
+    };
+    $("#gotoMailbox").onclick = ()=>{
+      $("#openCode").value = $("#caseCode").textContent;
+      $("#loadBox").click();
+    };
+
+    // Open box by code
+    $("#loadBox").onclick = async ()=>{
+      const code = ($("#openCode").value||'').trim().toUpperCase();
+      if(!code) return alert('Zadej kód.');
+      try{
+        const res = await fetch(API+`?action=get&code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if(!data.ok) throw new Error(data.error||'ERR');
+        renderThread(data);
+        show("mailbox");
+        state.code = code;
+        localStorage.setItem('lastCode', code);
+      }catch(e){
+        alert('Schránka nenalezena. Zkontroluj kód.');
+      }
+    };
+
+    // Mailbox rendering
+    function renderThread(data){
+      const th = $("#thread"); th.innerHTML = "";
+      const head = document.createElement('div');
+      head.className = 'muted';
+      head.innerHTML = `Kód: <code class="tag">${data.case.code}</code> • Třída: ${escapeHtml(data.case.age||'-')} • ${escapeHtml(data.case.what||'-')} • ${escapeHtml(data.case.where||'-')} • ${escapeHtml(data.case.when||'-')}`;
+      th.appendChild(head);
+
+      (data.messages||[]).forEach(m=>{
+        const div = document.createElement('div');
+        div.className = 'msg ' + (m.from==='psych' ? 'psych' : 'me');
+        const dt = new Date(m.at);
+        div.innerHTML = `<div class="small muted">${dt.toLocaleString('cs-CZ')}</div><div>${escapeHtml(m.text)}</div>`;
+        th.appendChild(div);
+      });
+    }
+
+    // Send message (child) → POST action=message
+ $("#sendMsg").onclick = async ()=>{
+  const code = state.code || ($("#openCode").value||'').trim().toUpperCase();
+  const text = ($("#reply").value||'').trim();
+  if(!code || !text) return;
+
+  try {
+    const form2 = new URLSearchParams();
+    form2.append('action','message');
+    form2.append('payload', JSON.stringify({ code, from:'child', text }));
+
+    const res = await fetch(API, { method:'POST', body: form2 });
+    const data = await res.json();
+    if(!data.ok) throw new Error(data.error||'ERR');
+
+    $("#reply").value = "";
+
+    // znovu načíst thread
+    const r = await fetch(API+`?action=get&code=${encodeURIComponent(code)}`);
+    const d = await r.json();
+    if(d.ok) renderThread(d);
+  } catch(e) {
+    alert('Zprávu se nepodařilo uložit.');
+  }
+};
+
+
+    // Navigace
+    $("[data-back='intro']")?.addEventListener("click", ()=> show("intro"));
+    $("[data-back='age']")?.addEventListener("click", ()=> show("age"));
+    $("[data-back='what']")?.addEventListener("click", ()=> show("what"));
+    $("[data-back='where']")?.addEventListener("click", ()=> show("where"));
+    $("#backHome").onclick = ()=> { show("intro"); window.scrollTo(0,0); };
+  </script>
+</body>
+</html>
